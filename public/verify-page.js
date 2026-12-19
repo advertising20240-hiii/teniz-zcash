@@ -25,6 +25,25 @@ async function chainRow(label, a, network) {
   return li;
 }
 
+/** Localized detail for a passing (or attested) check; failures keep the precise English reason. */
+function detailText(c, name) {
+  const d = c.data ?? {};
+  const who = d.seat ? name(d.seat) : '';
+  switch (c.id) {
+    case 'format': return t('chkd.format', { game: d.game, version: d.version });
+    case 'hash': return t('chkd.hash', { hash: d.hash });
+    case 'lock-memo': return t('chkd.lock-memo');
+    case 'first': return d.gate === 'mined' ? t('chkd.first', { who, h: d.height }) : t('chkd.firstRoots', { who });
+    case 'moves': return t('chkd.moves', { n: d.n });
+    case 'end': return d.proven ? t('chkd.endProven', { reason: blamed(d.reason, who) }) : t('chkd.endAttested', { reason: blamed(d.reason, who) });
+    case 'board-A': case 'board-B': return d.status === 'legal' ? t('chkd.boardLegal', { who }) : `${who}: ${t(`board.${d.status}`)}${d.error ? ` (${d.error})` : ''}`;
+    case 'verdict': return d.seat ? t('end.watchWin', { who }) + ` · ${blamed(d.reason, name(d.seat === 'A' ? 'B' : 'A'))}` : t('end.void');
+    case 'result-memo': return t('chkd.result-memo');
+    default: return c.detail;
+  }
+}
+const blamed = (reason, who) => (who && /^(cheat-|timeout|resign)/.test(reason) ? `${who}${t('blame.sep')}${t(`reason.${reason}`)}` : t(`reason.${reason}`));
+
 function miniBoard(title, reveal, moves, side) {
   const shot = new Set(moves.filter((m) => m.by !== side).map((m) => m.y * 10 + m.x));
   const cells = [];
@@ -41,11 +60,11 @@ async function show(tr) {
   const r = await verifyTranscriptOffline(tr);
   const b = tr.body ?? {};
   const name = (p) => b.players?.[p]?.nick || `${t('anon')} (${p})`;
-  const outcome = r.summary?.winner ? t('end.watchWin', { who: name(r.summary.winner) }) + ` · ${t(`reason.${r.summary.reason}`)}` : t('end.void');
+  const outcome = r.summary?.winner ? t('end.watchWin', { who: name(r.summary.winner) }) + ` · ${blamed(r.summary.reason, name(r.summary.winner === 'A' ? 'B' : 'A'))}` : t('end.void');
   $('verdict').textContent = r.ok ? t('verify.ok', { outcome }) : t('verify.bad');
   $('verdict').className = r.ok ? 'ok' : 'bad';
   $('checks').replaceChildren(...r.checks.map((c) => el('li', { class: c.ok === true ? 'ok' : c.ok === false ? 'bad' : 'warn' },
-    el('strong', { text: t(`chk.${c.id}`) }), el('br'), el('span', { text: c.detail }))));
+    el('strong', { text: t(`chk.${c.id}`) }), el('br'), el('span', { text: c.ok === false ? c.detail : detailText(c, name) }))));
   $('chain').replaceChildren(
     await chainRow(t('verify.lockTx'), b.lock, b.network),
     await chainRow(t('verify.resultTx'), tr.resultAnchor, b.network));

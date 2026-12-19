@@ -305,7 +305,8 @@ function renderResult(v) {
   const title = !w ? t('end.void') : !v.you ? t('end.watchWin', { who: nick(v, w) }) : w === v.you ? t('end.win') : t('end.lose');
   $('result-title').textContent = title;
   $('result').className = `result ${!w ? 'void' : w === v.you ? 'win' : v.you ? 'lose' : ''}`;
-  const blame = (o) => (o?.cheater ? `${whoText(v, o.cheater)}: ` : o?.loser ? `${whoText(v, o.loser)}: ` : '');
+  const cap = (s) => s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
+  const blame = (o) => ((o?.cheater || o?.loser) && /^(cheat-|timeout|resign)/.test(o.reason) ? cap(whoText(v, o.cheater ?? o.loser)) + t('blame.sep') : '');
   const reasons = [v.over && v.over.reason === verdict.reason ? blame(v.over) + t(`reason.${verdict.reason}`) : t(`reason.${verdict.reason}`)];
   if (v.over && v.over.reason !== verdict.reason) reasons.push(blame(v.over) + t(`reason.${v.over.reason}`));
   $('result-reason').textContent = reasons.join(' · ');

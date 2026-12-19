@@ -8,7 +8,7 @@
 //   playing   shot → the defender's browser opens that cell with a Merkle proof → verified here
 //   revealing both seats open their whole board: root, fleet legality and honest "sunk" calls checked
 //   finished  verdict; the transcript hash is anchored as TNZ1:R
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { tx } from './db.js';
 import { chooseShot } from './bot.js';
 import {
@@ -33,7 +33,7 @@ export function cleanNick(v) {
   return n || null;
 }
 
-export async function createGameService({ db, anchors, anchor, config, log = () => {}, now = () => Date.now(), rand = Math.random }) {
+export async function createGameService({ db, anchors, anchor, config, log = () => {}, now = () => Date.now(), rand = () => randomInt(2 ** 32) / 2 ** 32 }) {
   const q = {
     insert: db.prepare(`INSERT INTO games (id, mode, phase, nick_a, nick_b, state, bot_secret, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -179,7 +179,11 @@ export async function createGameService({ db, anchors, anchor, config, log = () 
 
   async function finishIfRevealed(g, force = false) {
     if (g.phase !== 'revealing') return;
-    if (!force && (!g.reveals.A || !g.reveals.B)) return;
+    // After a proven cheat the cheater's board cannot change the verdict: finish as soon as the
+    // honest winner has revealed (their board still has to be legal).
+    const over = g.play.over;
+    const decided = over?.cheater && g.reveals[over.winner];
+    if (!force && !decided && (!g.reveals.A || !g.reveals.B)) return;
     for (const p of ['A', 'B']) if (!g.boards[p]) g.boards[p] = { status: 'unrevealed', error: null, detail: null };
     g.verdict = adjudicate(g.play.over, g.boards);
     g.phase = 'finished';

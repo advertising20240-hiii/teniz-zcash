@@ -417,6 +417,7 @@ export async function applyAnswer(s, defender, answer) {
     const given = new Map();
     for (const h of move.halo) {
       if (!inBounds(h.x, h.y)) return cheat('cheat-sunk', 'halo cell out of range');
+      if (given.has(idx(h.x, h.y))) return cheat('cheat-sunk', 'a halo cell is listed twice');
       given.set(idx(h.x, h.y), h);
     }
     for (const h of need) {
@@ -520,14 +521,15 @@ export const revealCells = (board) => board.occupancy.map((o, i) => ({ occupied:
  */
 export async function verifyTranscriptOffline(t) {
   const checks = [];
-  const add = (id, ok, detail = '') => { checks.push({ id, ok, detail }); return ok; };
+  // `data` lets a UI localize the detail; `detail` is the English text.
+  const add = (id, ok, detail = '', data = {}) => { checks.push({ id, ok, detail, data }); return ok; };
   const done = (summary = null) => ({ ok: checks.every((c) => c.ok !== false), checks, summary });
   const b = t?.body;
   if (!add('format', b?.teniz === 'game' && b.version === TRANSCRIPT_VERSION && isGameId(b.gameId) && isHash(b.players?.A?.root) && isHash(b.players?.B?.root),
-    b?.teniz === 'game' ? `game ${b.gameId}, version ${b.version}` : 'not a Teñiz transcript')) return done();
+    b?.teniz === 'game' ? `game ${b.gameId}, version ${b.version}` : 'not a Teñiz transcript', { game: b?.gameId, version: b?.version })) return done();
 
   const h = await transcriptHash(b);
-  add('hash', h === t.bodyHash, h === t.bodyHash ? `SHA-256 of the canonical game record = ${h.slice(0, 16)}…` : 'the game record was changed after it was sealed');
+  add('hash', h === t.bodyHash, h === t.bodyHash ? `SHA-256 of the canonical game record = ${h.slice(0, 16)}…` : 'the game record was changed after it was sealed', { hash: `${h.slice(0, 16)}…` });
 
   const lock = parseMemo(b.lock?.memo);
   const lockOk = !!lock && lock.kind === 'lock' && lock.gameId === b.gameId && lock.rootA === b.players.A.root && lock.rootB === b.players.B.root;
@@ -537,7 +539,7 @@ export async function verifyTranscriptOffline(t) {
   const first = await firstMover(b.gameId, b.players.A.root, b.players.B.root, beacon);
   add('first', first === b.first, b.lockGate === 'mined'
     ? `seat ${first} starts: decided by the hash of lock block ${b.lock?.height ?? '?'}`
-    : `seat ${first} starts: decided by the two roots (lock gate off)`);
+    : `seat ${first} starts: decided by the two roots (lock gate off)`, { seat: first, height: b.lock?.height ?? '?', gate: b.lockGate });
 
   // Replay every move through the same reducer the server ran.
   const s = newPlay({ gameId: b.gameId, roots: { A: b.players.A.root, B: b.players.B.root }, first: b.first });
@@ -549,16 +551,16 @@ export async function verifyTranscriptOffline(t) {
       await applyAnswer(s, other(m.by), { n: m.n, result: m.result, ...m.open, halo: m.halo });
     } catch (e) { replayOk = false; why = `move ${m.n}: ${e.message}`; break; }
   }
-  add('moves', replayOk, replayOk ? `${s.moves.length} shots replayed; every answer opened its cell with a valid Merkle proof` : why);
+  add('moves', replayOk, replayOk ? `${s.moves.length} shots replayed; every answer opened its cell with a valid Merkle proof` : why, { n: s.moves.length });
   if (!replayOk) return done();
 
   const end = b.end;
   if (s.over) {
     const same = end && end.winner === s.over.winner && end.reason === s.over.reason && (end.cheater ?? null) === (s.over.cheater ?? null);
-    add('end', same, same ? `${s.over.reason}${s.over.cheater ? ` (seat ${s.over.cheater} caught: ${s.over.detail})` : ''}, proven by the moves` : 'recorded ending differs from the replay');
+    add('end', same, same ? `${s.over.reason}${s.over.cheater ? ` (seat ${s.over.cheater} caught: ${s.over.detail})` : ''}, proven by the moves` : 'recorded ending differs from the replay', { reason: s.over.reason, seat: s.over.cheater ?? '', proven: true });
   } else if (end && ['timeout', 'resign'].includes(end.reason) && end.loser && end.winner === other(end.loser)) {
     applyForfeit(s, end.loser, end.reason);
-    add('end', null, `${end.reason} by seat ${end.loser}: attested by the server (time is not provable by hashes)`);
+    add('end', null, `${end.reason} by seat ${end.loser}: attested by the server (time is not provable by hashes)`, { reason: end.reason, seat: end.loser, proven: false });
   } else {
     add('end', false, 'the game has no valid ending');
     return done();
@@ -571,11 +573,11 @@ export async function verifyTranscriptOffline(t) {
     const same = boards[p].status === b.boards?.[p]?.status;
     add(`board-${p}`, same,
       boards[p].status === 'legal' ? `seat ${p}: 100 cells match the root; legal fleet; every "sunk" was called`
-        : boards[p].status === 'unrevealed' ? `seat ${p}: board not revealed` : `seat ${p}: ${boards[p].error} (${boards[p].detail})`);
+        : boards[p].status === 'unrevealed' ? `seat ${p}: board not revealed` : `seat ${p}: ${boards[p].error} (${boards[p].detail})`, { seat: p, status: boards[p].status, error: boards[p].error });
   }
   const verdict = adjudicate(s.over, boards);
   const vOk = verdict.winner === (b.verdict?.winner ?? null) && verdict.reason === b.verdict?.reason;
-  add('verdict', vOk, verdict.winner ? `seat ${verdict.winner} wins (${verdict.reason})` : 'no winner (void)');
+  add('verdict', vOk, verdict.winner ? `seat ${verdict.winner} wins (${verdict.reason})` : 'no winner (void)', { seat: verdict.winner ?? '', reason: verdict.reason });
 
   if (t.resultMemo || t.resultAnchor) {
     const r = parseMemo(t.resultAnchor?.memo ?? t.resultMemo);
@@ -585,4 +587,4 @@ export async function verifyTranscriptOffline(t) {
   return done({ winner: verdict.winner, reason: verdict.reason, moves: s.moves.length, hitsOn: s.hitsOn, first, end: s.over });
 }
 
-export const STATEMENT = 'Every answer in this game is checked against a board commitment that was locked in a shielded Zcash memo before play. Zcash does not run the game: the Teñiz server orders the moves and attests timeouts; the hashes prove the answers and the boards.';
+export const STATEMENT = 'Every answer in this game, and both boards, are checked against commitments locked in a Zcash memo before play; no player, and not the server, can change a board or misreport a cell. What the hashes do not prove: shots are not signed (the Teñiz server orders the moves and could insert shots), timeouts are attested by the server, and the memos are readable by anyone holding the published viewing key.';

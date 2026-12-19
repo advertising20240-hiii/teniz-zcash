@@ -1,10 +1,13 @@
 // The house bot ("Теңіз боты"). It commits a board exactly like a person does, so every one of its
 // answers is checked by the same rules. Shooting: finish wounded ships along their line, otherwise
 // shoot where the remaining fleet fits in the most ways (a placement-density heat map).
+import { randomInt } from 'node:crypto';
 import { SIZE, CELLS, FLEET, idx, xy, inBounds, components, halo } from '../public/core.js';
 
+const cryptoRand = () => randomInt(2 ** 32) / 2 ** 32;
+
 /** known[i] ∈ null | 0 | 1 for the enemy board. Returns { x, y }. */
-export function chooseShot(known, rand = Math.random) {
+export function chooseShot(known, rand = cryptoRand) {
   const unknown = (i) => known[i] == null;
   const hitComps = components((i) => known[i] === 1);
   const open = hitComps.filter((c) => !halo(c).every((h) => known[h] === 0)); // wounded, not yet sunk

@@ -37,7 +37,9 @@ export function readConfig(env = process.env) {
     birthdayHeight: env.TENIZ_ANCHOR_BIRTHDAY ? int(env.TENIZ_ANCHOR_BIRTHDAY) : undefined,
     // 'mined': no shot until the lock transaction is mined; its block hash picks who starts.
     // 'none' : play starts at once; the lock is anchored in the background (first mover from the roots).
-    lockGate: env.TENIZ_LOCK_GATE === 'none' ? 'none' : 'mined',
+    // 'none' lets the second committer grind the first-move coin (re-salt until it starts) and lets play
+    // begin before the lock is mined, so it is refused outside the simulated demo/test chain.
+    lockGate: env.TENIZ_LOCK_GATE === 'none' && sim ? 'none' : 'mined',
     turnSeconds: int(env.TENIZ_TURN_SECONDS, 120),
     revealSeconds: int(env.TENIZ_REVEAL_SECONDS, 120),
     placeMinutes: int(env.TENIZ_PLACE_MINUTES, 30),

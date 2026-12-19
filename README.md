@@ -2,7 +2,7 @@
 
 # Teñiz: sea battle you cannot cheat at, on Zcash
 
-**Teñiz** (Kazakh *теңіз шайқасы*, "sea battle") is a two-player Battleship game where **no one can lie about their board, not even the server**.
+**Teñiz** (Kazakh *теңіз шайқасы*, "sea battle") is a two-player Battleship game where **no player can lie about their board, and the server cannot change one**.
 - Each player's fleet is committed as a salted Merkle root that never leaves the browser.
 - Both roots are locked in **one shielded Zcash memo before the first shot**.
 - Every "hit / miss / sunk" answer opens that cell with a Merkle proof.
@@ -146,7 +146,10 @@ uviewtest1pf0hevduzhwtt0qj7yzfz2gc37a8xtelj66u7vfn82x7cfnkj7qd56vthe4k35fjfy83me
 | The server swaps a root mid-game | Both clients see both roots; the lock memo fixes them on chain; the verifier checks memo = roots | `scripts/verify-game.js` |
 | The server rewrites a finished game | The transcript hash is sealed in a memo; any edit breaks it | `test/game.test.js` (tampered transcripts), live CLI run |
 | The server or a player picks who goes first | Decided by the lock block hash, unknown in advance; re-checked by the verifier against the chain | `firstMover()`, CLI |
-| A forged anchor sent *to* the published address | The verifier requires the transaction to spend the anchor wallet's own notes | `inspectAnchor(…, scanFrom)` |
+| A forged anchor sent *to* the published address | The verifier requires the transaction to spend the anchor wallet's own notes | `inspectAnchor(…, scanFrom)`, `test/verify-chain.test.js` |
+| The server re-sends a lock to re-roll the first move | Exactly one lock and one result memo per game must exist in the wallet history; retries reuse the same memo and adopt a mined earlier attempt | `scanGameAnchors()`, `test/verify-chain.test.js`, `test/game.test.js` |
+| A transcript anchored with some other wallet | The CLI pins the published key fingerprint and birthday by default | `src/published-key.js`, `test/verify-cli.test.js` |
+| The server grinds the game id to pick the first mover | `TENIZ_LOCK_GATE=none` is refused outside demo/test; the verifier requires `mined` | `test/game.test.js` |
 | Replay or out-of-turn requests | Move numbers, turn state and per-seat tokens are enforced | `test/game.test.js`, `test/api.test.js` |
 | XSS, clickjacking, tracking | Strict CSP (`default-src 'self'`, no inline code), `no-referrer`, COOP/CORP, no cookies, no CDNs, no `innerHTML`; field whitelists and body limits | `test/api.test.js` |
 | Hot anchor key stolen | A dedicated wallet with 0.02 TAZ. The mnemonic is in the gitignored `.anchor-wallet.env` (mode 600), never in `process.env`. Wallet storage is in memory. On startup the UFVK is checked against the key. | `src/server.js` |
@@ -183,13 +186,14 @@ To play with a friend, click **Invite a friend** and send the link. The friend's
 
 **C. Verify any game from the command line** (no Teñiz server needed):
 ```bash
-npm run verify -- examples/live-game-2d1de389ab0edc20.json --expect-fingerprint ee8ecc3c494e795f
+npm run verify -- examples/live-game-2d1de389ab0edc20.json
 ```
+The published anchor key (fingerprint `ee8ecc3c494e795f`, birthday 4763582) is pinned in `src/published-key.js`; a transcript with any other key fails. For another deployment pass `--expect-fingerprint <fp> --birthday <height>`.
 
 ## 6. Testing
 
 ```bash
-npm test               # 35 tests, ~1.5 s, no network
+npm test               # 47 tests, ~1.6 s, no network
 ```
 - **Protocol** (`test/core.test.js`):
   - The cell commitment matches `node:crypto`.
@@ -224,6 +228,11 @@ npm test               # 35 tests, ~1.5 s, no network
   - A tampered transcript exits 1.
   - The committed live games replay offline, including the testnet cheat game, which ends `cheat-lie`.
   - The protobuf block time is parsed correctly.
+- **Chain verifier** (`test/verify-chain.test.js`, fake chain, no network):
+  - A missing birthday, a missing sender check or a foreign key fingerprint is NOT VERIFIED.
+  - A second lock memo or a second result memo for the same game fails.
+  - A lock gate other than `mined` never verifies on chain.
+- **Hardening** (`test/game.test.js`): a duplicated halo cell is a cheat; a failed broadcast that was mined after all is adopted, never re-sent; `TENIZ_LOCK_GATE=none` is refused outside the simulator; the game ends as soon as the honest player has revealed.
 
 **Live testnet evidence (20 Dec 2026, UTC+5).** All games were played through the web UI in headless Chrome against the bot (`scripts/screenshots.js live`).
 
@@ -233,21 +242,25 @@ npm test               # 35 tests, ~1.5 s, no network
 | 1 | **Game `2d1de389ab0edc20`** (Ainur vs the bot, 89 shots, Ainur won, both boards legal). Lock memo txid **`ef7234d456ef41da51d55509802c14aec5ecd4aca302d9b4732443db330d045b`**, block **4763633**. Result memo txid **`79b210b8e2ebf5194158a4f5180d85219e7990144d4aeacdb05061fc96ee733a`**, block **4763636**. Transcript: [`examples/live-game-2d1de389ab0edc20.json`](examples/live-game-2d1de389ab0edc20.json) | ✅ |
 | 2 | **Game `9fc99c77a1da9d74`**. Lock txid **`56ed3c9eb55f0a8077713ddab35aa69773d3a8c71dbf02ba0ca94ed9cd5c1213`**, block **4763648**. Result txid **`a2c27d720d8fe63e22566cf078bad8ebba73337b1255eaa70e6448ceb527b0ed`**, block **4763652**. Transcript: [`examples/live-game-9fc99c77a1da9d74.json`](examples/live-game-9fc99c77a1da9d74.json) | ✅ |
 | 3 | **Game `ea2910c68e519ec8`: a cheat caught on testnet.** The human used the Cheat lab to answer "hit" on water. The server rejected the opening at once (`cheat-lie`, move 1) and the bot won. Lock txid **`8f26a6399bca7ee8ea4c631951c10f6b9bf7e8fb05b9c1cab46bb547ad8a833a`**, block **4763666**. Result txid **`1386293e1ac2193263e600f4fdbfe66633b52ebc243cc1bc03baa5d075a712de`**, block **4763667**. Transcript: [`examples/live-cheat-ea2910c68e519ec8.json`](examples/live-cheat-ea2910c68e519ec8.json). The CLI re-derives the cheat from the hashes alone. | ✅ |
-| 4 | All three transcripts verified with the **standalone CLI** against `testnet.zec.rocks` with `--expect-fingerprint ee8ecc3c494e795f`. All 21 checks pass, including "sent by the anchor wallet itself" and "first shot after the lock block". | ✅ |
+| 4 | All three transcripts verified with the **standalone CLI** against `testnet.zec.rocks` with the pinned published key (no flags). All 23 checks pass, including "sent by the anchor wallet itself", "the only lock memo for this game" and "first shot after the lock block". | ✅ |
 | 5 | Lock → first shot took 66 s on testnet (20 s to prove + 1 block). The UI shows each step ([screenshot](docs/screenshots/lock-live-kk.png)), and the web verifier shows every check ([screenshot](docs/screenshots/verify-live-kk.png)). | ✅ |
 
 Reproduce it yourself (needs only internet access):
 ```
-$ npm run verify -- examples/live-game-2d1de389ab0edc20.json --expect-fingerprint ee8ecc3c494e795f
+$ npm run verify -- examples/live-game-2d1de389ab0edc20.json
   ✔ Game record hash                 SHA-256 of the canonical game record = b15a4f21d147fcf4…
   ✔ Lock memo commits to both boards
   ✔ Fair first move                  seat A starts: decided by the hash of lock block 4763633
   ✔ Every shot and answer            89 shots replayed; every answer opened its cell with a valid Merkle proof
   ✔ Board A / Board B                100 cells match the root; legal fleet; every "sunk" was called
+  ✔ Viewing key is the published Teñiz anchor key     fingerprint ee8ecc3c494e795f (pinned)
   ✔ Lock: transaction mined on Zcash testnet          height 4763633
   ✔ Lock: viewing key decrypts the memo               TNZ1:L:2d1de389ab0edc20:d6f21e72…:34ef5981…
+  ✔ Lock: the only lock memo for this game
   ✔ Lock: sent by the anchor wallet itself
   ✔ Result: viewing key decrypts the memo             TNZ1:R:2d1de389ab0edc20:b15a4f21…:A
+  ✔ Result: the only result memo for this game
+  ✔ First shot after the lock block
   ✔ Boards were locked before the result was sealed   lock block 4763633 < result block 4763636
 ✔ VERIFIED: seat A (Ainur) won: fleet-sunk. Boards locked at testnet block 4763633 (2026-12-19T21:00:37.000Z), result sealed at block 4763636.
 ```
@@ -257,16 +270,18 @@ $ npm run verify -- examples/live-game-2d1de389ab0edc20.json --expect-fingerprin
 2. **Lock my fleet** → *Locking both boards on Zcash*, with four steps ticking: roots received ✓, transaction sent ✓, locked in block N ✓, first move: …
 3. Shoot → *Ship's log* lines like `You · Д5 · hit · proof ✓`. A sunk ship opens its water ring (`+N water cells opened`).
 4. Keyboard only: Tab into the enemy grid, move with the arrows, fire with Enter. In placement, R rotates the ship.
-5. Cheat lab → *Say "miss" on a hit* → when the bot shoots, the result is **Defeat · a player lied about hit or miss**.
+5. Cheat lab → *Say "miss" on a hit* → when the bot shoots, the result is **Defeat · You lied about hit or miss**.
 6. **Download the game record** → **Verify a game** → all checks ✓. Change one `"result"` in the JSON and verify again → ✕.
 7. Switch ҚАЗ / РУС / ENG → all text changes, including the column letters (А–Л / A–J).
 
 ## 7. Limitations
 
-- **The server orders the moves.** Zcash does not run the game, as the organisers' category note says. The Teñiz server decides which request came first and keeps the clocks. Timeouts and resignations are **server-attested**: the transcript says so, and the verifier shows them as "attested", not "proven". Every answer, both boards and the verdict *are* proven by hashes.
+- **The server orders the moves.** Zcash does not run the game, as the organisers' category note says. The Teñiz server decides which request came first and keeps the clocks. Timeouts and resignations are **server-attested**: the transcript says so, and the verifier shows them as "attested", not "proven". **Shots are not signed by the players**, so the server could insert or reorder shots; it still cannot change a board or an answer. Every answer, both boards and the verdict *are* proven by hashes.
 - **Anchoring proves the boards were fixed before play only to block precision.** The lock block height orders the anchors. Block **times** are set by miners within consensus bounds, so treat them as accurate to minutes. Move timestamps come from the server's clock.
 - **The server can see the opened cells as the game goes**, like the opponent can. It never sees an unopened cell of a human board. The **bot's** board is held by the server, so in bot games the server could in principle peek at the bot's own ships. The bot is still bound by the same commitment and proofs: it cannot move ships or lie.
 - **Collusion and multi-accounting are not prevented.** Without accounts, the creator could open both seats of a friend game. The leaderboard uses unverified nicknames.
+- **The memos are not private from verifiers.** The anchor wallet's viewing key is published so anyone can verify; anyone holding it can read every lock and result memo (game ids, roots, winners). Boards stay hidden until the end-of-game reveal, which is in the public transcript.
+- **Lock gate `none` is demo/test only.** Without waiting for the lock block, the first mover would follow from the roots alone, and a server could grind game ids to choose it. The server refuses `TENIZ_LOCK_GATE=none` outside the simulator, and the CLI fails such transcripts.
 - **Testnet only and no stakes.** TAZ stakes through ZIP-321 were planned as a stretch goal and are **not implemented**. Teñiz never handles real money.
 - **Throughput.** Each game needs two anchors, and one anchor is in flight at a time (about 1 per block, ~75 s), because each one spends the previous one's change. Many simultaneous games queue for their lock; the UI shows the queue position. Mainnet would need batching (one memo for many games via a Merkle tree, as Mör does) or several anchor wallets.
 - **Hot anchor key.** See the threat model. The damage is limited to the small balance and junk anchors; past anchors cannot be changed.

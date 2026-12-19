@@ -110,6 +110,18 @@ export async function createAnchorQueue({ db, anchor, config, log = () => {}, no
       if (q.inFlight.all().length > 0) return { inFlight: true };
       const next = q.dueRetry.get(now()) ?? q.nextQueued.get();
       if (!next) return { idle: true };
+      // Never anchor the same memo twice: a "failed" send may in fact have been mined (a broadcast
+      // error after relay). Adopt that transaction instead of re-sending; a second mined lock would
+      // be a second roll of the first-move beacon, and the verifier rejects games with two.
+      if (next.attempts > 0) {
+        const found = await anchor.findByMemo(next.memo).catch(() => null);
+        if (found && (await anchor.lookup(found).catch(() => null))?.state === 'mined') {
+          const t0 = now();
+          tx(db, () => { q.start.run(t0, t0, next.id); q.setTx.run(found, null, t0, next.id); });
+          log('anchor.adopted', { id: next.id, txid: found });
+          return { adopted: next.id };
+        }
+      }
       const t = now();
       tx(db, () => q.start.run(t, t, next.id));
       await send(next, t);

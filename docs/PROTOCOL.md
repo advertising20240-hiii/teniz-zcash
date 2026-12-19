@@ -51,6 +51,19 @@ first = (SHA-256("teniz/first/v1" ‖ 0x00 ‖ gameId ‖ rootA ‖ rootB ‖ ut
 
 Nobody knows the hash of the block that will mine the lock: not the players, not the server.
 
+`lockBlockHash` is the block hash as **lowercase hex in display (RPC / explorer) order**, the
+byte-reversed form of the raw header hash, so it starts with the proof-of-work zeros (for example
+`00005b68…`). It is hashed as its 64-character UTF-8 string, not as 32 raw bytes.
+
+`TENIZ_LOCK_GATE=none` (first mover from the two roots alone, no wait for the block) is honoured **only
+in demo and test mode**. In production it would let the server grind: it sees both roots before the
+lock and could pick a game id that hands the first move to one seat. Outside the simulator the server
+forces `mined`, and the CLI verifier fails any transcript whose gate is not `mined`.
+
+The anchor queue never sends a second lock (or result) memo for a game. A failed broadcast is retried
+with **the same memo**; before every retry the queue looks the memo up in the anchor wallet's history
+and, if an earlier attempt was mined after all, adopts that transaction instead of sending again.
+
 ## A move
 
 1. The attacker sends `{n, x, y}`. `n` must equal the number of moves so far. This refuses replays and
@@ -66,7 +79,7 @@ Nobody knows the hash of the block that will mine the lock: not the players, not
 |---|---|
 | `cheat-proof` | the opening does not hash to the committed root at that exact position |
 | `cheat-lie` | the answer is `miss` on a ship cell, or `hit`/`sunk` on water |
-| `cheat-sunk` | the answer is `sunk` but the water ring is missing, wrong or not water (the ship continues) |
+| `cheat-sunk` | the answer is `sunk` but the water ring is missing, wrong, lists a cell twice, or is not water (the ship continues) |
 | `cheat-fleet` | the cells opened so far already prove an illegal fleet: more than 20 or fewer than 20 possible ship cells, a ship longer than 4, a bent ship, ships touching diagonally, or too many complete ships of one length |
 | `cheat-answer` | the result is not one of `miss`, `hit` or `sunk` |
 
@@ -118,3 +131,14 @@ and the result memo.
 - A throw-away view-only wallet scans from the anchor wallet's birthday to that block and decrypts the
   memo. It also checks that the transaction **spends the anchor wallet's own notes**. Anyone can send
   a note with any memo *to* a published address, but only the spending key can send one *from* it.
+- **Exactly one of each.** The same scan lists every memo of this wallet that starts with
+  `TNZ1:L:<gameId>:` or `TNZ1:R:<gameId>:`. There must be exactly one lock and exactly one result,
+  and they must be the recorded transactions. A second lock (for example one sent after seeing the
+  first block hash) fails verification.
+- **Pinned key.** The CLI checks the viewing key's fingerprint against the published Teñiz anchor key
+  (`src/published-key.js`: testnet, fingerprint `ee8ecc3c494e795f`, birthday 4763582). A transcript
+  that carries a different key fails. `--expect-fingerprint <fp>` and `--birthday <h>` override the
+  pin for another deployment; the birthday never comes from the transcript. A missing birthday or a
+  missing sender check is a failure, never a pass.
+- **Order.** The first shot must not be earlier than the lock block time (minus 90 minutes of
+  miner-clock tolerance), and the lock height must be lower than the result height.

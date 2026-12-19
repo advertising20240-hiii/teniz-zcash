@@ -6,22 +6,25 @@
 //
 //   node --no-warnings scripts/verify-game.js <transcript.json> [options]
 //     --ufvk <uviewtest1…>         viewing key to use (default: the one inside the transcript)
-//     --expect-fingerprint <hex>   fail unless the key's fingerprint equals this (published in the README)
+//     --expect-fingerprint <hex>   override the pinned published key (src/published-key.js); needs --birthday
+//     --birthday <height>          anchor wallet birthday (default: the pinned one)
 //     --lightwalletd <url>         default https://testnet.zec.rocks:443
 //     --offline                    skip the chain checks
 //     --json                       machine-readable output
 // Exit codes: 0 verified · 1 does not verify · 2 usage error / not anchored yet · 3 network error
 import { readFileSync } from 'node:fs';
-import { verifyTranscriptOffline, parseMemo, keyFingerprint, STATEMENT } from '../public/core.js';
+import { verifyTranscriptOffline, STATEMENT } from '../public/core.js';
+import { verifyChain } from '../src/verify-chain.js';
+import { PUBLISHED_ANCHOR } from '../src/published-key.js';
 
 const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const flag = (name) => argv.includes(name);
-const valued = ['--ufvk', '--expect-fingerprint', '--lightwalletd'];
+const valued = ['--ufvk', '--expect-fingerprint', '--birthday', '--lightwalletd'];
 const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && valued.includes(argv[i - 1])));
 const json = flag('--json');
 if (positional.length < 1 || flag('--help')) {
-  console.error('usage: node scripts/verify-game.js <transcript.json> [--ufvk key] [--expect-fingerprint hex] [--lightwalletd url] [--offline] [--json]');
+  console.error('usage: node scripts/verify-game.js <transcript.json> [--ufvk key] [--expect-fingerprint hex --birthday height] [--lightwalletd url] [--offline] [--json]');
   process.exit(2);
 }
 
@@ -60,50 +63,34 @@ if (b.network !== 'testnet') {
 }
 if (!b.lock?.txid || !t.resultAnchor?.txid) finish(2, '⏳ NOT ANCHORED YET: download the transcript again once both anchors are mined');
 
-// 2. Chain: both memos really are inside mined transactions of the published anchor wallet.
+// 2. Chain. The published key is pinned: a transcript cannot bring its own key or switch the sender check off.
 const ufvk = opt('--ufvk') ?? t.anchorKey?.ufvk;
-if (!ufvk) finish(2, 'CANNOT VERIFY ON CHAIN: no viewing key (pass --ufvk)');
-const fp = await keyFingerprint(ufvk);
-const expect = opt('--expect-fingerprint');
-if (expect) {
-  say(fp === expect.toLowerCase(), 'Viewing key is the published Teñiz anchor key', `fingerprint ${fp}${fp === expect.toLowerCase() ? '' : ` ≠ expected ${expect}`}`);
-  if (fp !== expect.toLowerCase()) finish(1, '✘ NOT VERIFIED: anchored by a different wallet than expected');
-} else {
-  say(null, 'Viewing key', `fingerprint ${fp} (compare with the README or GET /api/anchor-key; pass --expect-fingerprint to enforce)`);
-}
+const overridden = opt('--expect-fingerprint') != null;
+const expectFingerprint = (opt('--expect-fingerprint') ?? PUBLISHED_ANCHOR.fingerprint).toLowerCase();
+// The birthday comes from the pin (or an explicit flag), never from the transcript.
+const birthday = opt('--birthday') != null ? Number(opt('--birthday'))
+  : expectFingerprint === PUBLISHED_ANCHOR.fingerprint ? PUBLISHED_ANCHOR.birthdayHeight : undefined;
+if (overridden && !json) console.log(`  • using --expect-fingerprint ${expectFingerprint} instead of the published ${PUBLISHED_ANCHOR.fingerprint}`);
 const url = opt('--lightwalletd') ?? 'https://testnet.zec.rocks:443';
-const { inspectAnchor } = await import('../src/zcash/viewer.js');
-const birthday = Number(t.anchorKey?.birthdayHeight) || undefined;
-
-async function checkAnchor(name, a) {
-  let r;
-  try {
-    r = await inspectAnchor({ lightwalletdUrl: url, ufvk, txid: a.txid, height: a.height, scanFrom: birthday, log: (s) => { if (!json) console.log(`      ${s}`); } });
-  } catch (e) {
-    say(false, `${name}: chain check`, `lightwalletd error: ${e.message}`);
-    finish(3, 'CANNOT VERIFY ON CHAIN: network error (try again or another --lightwalletd)');
-  }
-  const mined = r.chain.state === 'mined' && r.chain.height === a.height;
-  say(mined, `${name}: transaction mined on Zcash testnet`, `txid ${a.txid}\n      height ${r.chain.height ?? '-'} (record says ${a.height}), ${r.chain.confirmations} confirmations`);
-  const memo = r.memos.includes(a.memo);
-  say(memo, `${name}: viewing key decrypts the memo`, memo ? a.memo : `memos seen: ${r.memos.join(', ') || 'none'}`);
-  if (r.sentByWallet !== null) say(r.sentByWallet, `${name}: sent by the anchor wallet itself`, r.sentByWallet ? 'the transaction spends the anchor wallet\'s own notes (only its spending key can do that)' : 'this memo was sent TO the wallet by someone else');
-  const hashOk = !a.blockHash || r.block?.hash === a.blockHash;
-  say(hashOk, `${name}: block`, `${r.block?.hash ?? '?'} at ${r.block?.time ? new Date(r.block.time * 1000).toISOString() : '?'}`);
-  return { ok: mined && memo && r.sentByWallet !== false && hashOk, time: r.block?.time };
+const { chainFacts, scanGameAnchors } = await import('../src/zcash/viewer.js');
+const logLine = (s) => { if (!json) console.log(`      ${s}`); };
+const chain = {
+  async facts({ txid, height }) {
+    if (!/^[0-9a-f]{64}$/.test(String(txid))) return { chain: { state: 'notSeen', height: null, confirmations: 0 }, block: null };
+    const { chain: c, block } = await chainFacts({ lightwalletdUrl: url, txid, height });
+    return { chain: c, block };
+  },
+  scan: ({ ufvk: k, birthday: bd, gameId }) => scanGameAnchors({ lightwalletdUrl: url, ufvk: k, birthday: bd, gameId, log: logLine }),
+};
+let r;
+try {
+  r = await verifyChain({ t, ufvk, expectFingerprint, birthday, chain });
+} catch (e) {
+  say(false, 'Chain check', `lightwalletd error: ${e.message}`);
+  finish(3, 'CANNOT VERIFY ON CHAIN: network error (try again or another --lightwalletd)');
 }
-
-const lockMemo = parseMemo(b.lock.memo);
-const lock = await checkAnchor('Lock', { txid: b.lock.txid, height: b.lock.height, memo: b.lock.memo, blockHash: b.lock.blockHash });
-const result = await checkAnchor('Result', t.resultAnchor);
-const firstAt = b.moves?.[0]?.at;
-if (firstAt && lock.time) {
-  const after = firstAt > lock.time * 1000;
-  say(after ? true : null, 'First shot after the lock block', `first answer recorded ${new Date(firstAt).toISOString()} (server clock), lock block time ${new Date(lock.time * 1000).toISOString()} (miner clock, ±minutes)`);
-}
-const order = b.lock.height < t.resultAnchor.height;
-say(order, 'Boards were locked before the result was sealed', `lock block ${b.lock.height} < result block ${t.resultAnchor.height}`);
-if (lock.ok && result.ok && order && lockMemo) {
-  finish(0, `✔ VERIFIED: ${outcome}. Boards locked at testnet block ${b.lock.height} (${new Date(lock.time * 1000).toISOString()}), result sealed at block ${t.resultAnchor.height}.`);
+for (const c of r.checks) say(c.ok, c.label, c.detail);
+if (r.ok) {
+  finish(0, `✔ VERIFIED: ${outcome}. Boards locked at testnet block ${b.lock.height}${r.lockTime ? ` (${new Date(r.lockTime * 1000).toISOString()})` : ''}, result sealed at block ${t.resultAnchor.height}.`);
 }
 finish(1, '✘ NOT VERIFIED ON CHAIN');

@@ -75,3 +75,43 @@ export async function inspectAnchor({ lightwalletdUrl = 'https://testnet.zec.roc
     await wallet.close();
   }
 }
+
+/**
+ * Every TNZ1 memo the anchor wallet ever sent or received for `gameId`, found by scanning with the
+ * viewing key from the wallet's birthday to the chain tip. Used to require exactly one lock and one
+ * result per game: a server that re-sent a lock to re-roll the first-move beacon, or sealed two
+ * records, is caught here.
+ * @returns {Promise<{ tip: number, entries: { txid, height, memo, sentByWallet }[] }>}
+ */
+export async function scanGameAnchors({ lightwalletdUrl = 'https://testnet.zec.rocks:443', ufvk, birthday, gameId, log = () => {} }) {
+  if (typeof ufvk !== 'string' || !/^uviewtest1[0-9a-z]+$/.test(ufvk)) throw new InputError('viewing key is not a testnet UFVK (uviewtest1…)');
+  if (!Number.isSafeInteger(birthday) || birthday <= 0) throw new InputError('anchor wallet birthday is required');
+  const light = await createLightClient(lightwalletdUrl, { network: 'testnet' });
+  const wallet = await createWalletClient({ network: light.network, light, storage: { kind: 'memory' }, confirmations: CONFIRMATIONS, observation: OBSERVATION });
+  try {
+    const bd = await resolveBirthday({ light, firstScanHeight: birthday });
+    const acct = await wallet.accounts.import({ viewingKey: ufvk, birthday: bd, viewOnly: true, name: 'teniz-uniqueness' });
+    const t0 = Date.now();
+    const st = await wallet.sync();
+    const tip = st?.scan?.tipHeight ?? (await light.getTip()).height;
+    log(`scanned the anchor wallet from ${birthday} to ${tip} in ${Date.now() - t0} ms`);
+    const entries = [];
+    let cursor;
+    do {
+      const page = await wallet.getHistory({ accountId: acct.id, limit: 100, ...(cursor ? { cursor } : {}) });
+      for (const h of page.items) {
+        if (h.minedHeight == null) continue;
+        const tx = await wallet.getTransaction({ txid: h.txid }).catch(() => null);
+        const memos = [...new Set((tx?.outputs ?? []).map((o) => memoText(o.memo)).filter(Boolean))];
+        for (const memo of memos) {
+          if (!memo.startsWith(`TNZ1:L:${gameId}:`) && !memo.startsWith(`TNZ1:R:${gameId}:`)) continue;
+          entries.push({ txid: String(h.txid), height: h.minedHeight, memo, sentByWallet: h.totalSpent > 0n });
+        }
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+    return { tip, entries };
+  } finally {
+    await wallet.close();
+  }
+}

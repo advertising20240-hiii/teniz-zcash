@@ -41,7 +41,7 @@ const shipsFirst = (occ, side) => (v) => { const i = occ.findIndex((o, j) => o =
 const waterFirst = (occ, side) => (v) => { const i = occ.findIndex((o, j) => o === 0 && v.known[side][j] == null); return i >= 0 ? i : firstUnknown(side)(v); };
 
 async function finishReveals(h, g, v) {
-  if (v.phase === 'revealing') { await g.A.reveal(); v = await g.B.reveal(); }
+  if (v.phase === 'revealing') { v = await g.A.reveal(); if (v.phase === 'revealing') v = await g.B.reveal(); }
   await h.mine();
   return h.games.getView(g.gameId, g.A.token);
 }
@@ -125,6 +125,53 @@ test('cheat: lying "miss" on a hit loses at once, and the transcript proves it',
   const r = await verifyTranscriptOffline(await h.games.transcript(g.gameId));
   assert.equal(r.ok, true);
   assert.equal(r.summary.end.reason, 'cheat-lie');
+});
+
+test('after a proven cheat the game finishes as soon as the honest winner reveals', async () => {
+  const h = await harness();
+  const g = await friendGame(h, from(LEGAL), from(LEGAL));
+  const liar = g.v.turn === 'A' ? 'B' : 'A';
+  const honest = liar === 'A' ? 'B' : 'A';
+  const v = await drive(h, g, { A: shipsFirst(from(LEGAL), 'B'), B: shipsFirst(from(LEGAL), 'A') }, {
+    answer: { [liar]: (vv, cl) => { const a = cl.answerFor(vv); return { ...a, result: a.result === 'miss' ? 'hit' : 'miss', halo: [] }; } },
+  });
+  assert.equal(v.phase, 'revealing');
+  const f = await g.C[honest].reveal();
+  assert.equal(f.phase, 'finished');
+  assert.deepEqual(f.verdict, { winner: honest, reason: 'cheat-lie' });
+  assert.equal(f.boards[liar].status, 'unrevealed');
+});
+
+test('cheat: a "sunk" answer that lists a halo cell twice is rejected', async () => {
+  const h = await harness();
+  const g = await friendGame(h, from(LEGAL), from(LEGAL));
+  const cheat = g.v.turn === 'A' ? 'B' : 'A';
+  const v = await drive(h, g, { A: shipsFirst(from(LEGAL), 'B'), B: shipsFirst(from(LEGAL), 'A') }, {
+    answer: { [cheat]: (vv, cl) => { const a = cl.answerFor(vv); return a.result === 'sunk' && a.halo.length ? { ...a, halo: [...a.halo, a.halo[0]] } : a; } },
+  });
+  assert.deepEqual([v.over.reason, v.over.cheater], ['cheat-sunk', cheat]);
+  assert.match(v.over.detail, /twice/);
+});
+
+test('a failed anchor that was in fact mined is adopted, never sent a second time', async () => {
+  const h = await harness();
+  const { gameId, token } = await h.games.create({ mode: 'bot' });
+  const A = await honestClient(h.games, gameId, token, 'A');
+  await A.commit();
+  await h.anchors.tick(); // sent
+  h.anchor.mineBlock(1);
+  // pretend the send had reported an error after relaying the transaction
+  h.db.prepare("UPDATE anchors SET status = 'failed', next_attempt_at = 0").run();
+  await h.anchors.tick(); // must adopt, not re-send
+  await h.anchors.tick();
+  assert.equal(h.anchor.txCount(), 1);
+  assert.equal((await h.games.getView(gameId, token)).phase, 'playing');
+});
+
+test('the lock gate "none" (grindable first move) is refused outside the simulated chain', async () => {
+  const { readConfig } = await import('../src/config.js');
+  assert.equal(readConfig({ TENIZ_ANCHOR: 'zcashjs', TENIZ_LOCK_GATE: 'none' }).lockGate, 'mined');
+  assert.equal(readConfig({ TENIZ_ANCHOR: 'sim', TENIZ_LOCK_GATE: 'none' }).lockGate, 'none');
 });
 
 test('cheat: a forged opening (flipped cell with the real proof) is caught as a bad proof', async () => {

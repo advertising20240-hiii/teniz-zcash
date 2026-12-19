@@ -81,3 +81,19 @@ test('compact block time is read from protobuf field 5', () => {
   const bytes = new Uint8Array([0x08, 7, 0x1a, 2, 97, 98, 0x28, ...varint(v)]);
   assert.equal(compactBlockTime(bytes), v);
 });
+
+test('CLI: a transcript with a foreign key, or a missing birthday, is NOT VERIFIED (no network needed)', async () => {
+  const t = JSON.parse(readFileSync(new URL('../examples/live-game-2d1de389ab0edc20.json', import.meta.url), 'utf8'));
+  t.anchorKey.ufvk = 'uviewtest1forgerkeyforgerkeyforgerkey';
+  delete t.anchorKey.birthdayHeight;
+  const f = join(dir, 'forged-key.json');
+  writeFileSync(f, JSON.stringify(t));
+  let r = run(f);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /NOT VERIFIED/);
+  // explicitly overriding the pin to the forger's key still fails: the sender cannot be established
+  const { keyFingerprint } = await import('../public/core.js');
+  r = run(f, '--expect-fingerprint', await keyFingerprint(t.anchorKey.ufvk));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /birthday/);
+});

@@ -133,3 +133,13 @@ test('adjudication: the provisional winner must show a legal board', () => {
   assert.deepEqual(core.adjudicate(over, { A: illegal, B: illegal }), { winner: null, reason: 'void' });
   assert.deepEqual(core.adjudicate({ winner: 'A', reason: 'cheat-lie', cheater: 'B' }, { A: illegal, B: legal }), { winner: null, reason: 'void' });
 });
+
+test('every UI string exists in kk, ru and en, including the localized check details', async () => {
+  const { STRINGS, LANGS } = await import('../public/i18n.js');
+  const keys = (l) => Object.keys(STRINGS[l]).sort();
+  for (const l of LANGS) assert.deepEqual(keys(l), keys('en'), `${l} has the same keys as en`);
+  for (const k of ['blame.sep', 'chkd.format', 'chkd.hash', 'chkd.lock-memo', 'chkd.first', 'chkd.firstRoots', 'chkd.moves', 'chkd.endProven', 'chkd.endAttested', 'chkd.boardLegal', 'chkd.result-memo']) {
+    for (const l of LANGS) assert.ok(STRINGS[l][k], `${l}:${k}`);
+  }
+  assert.ok(!/a player/i.test(STRINGS.en['reason.cheat-lie']), 'fault reasons are subjectless so the UI can name the player');
+});
