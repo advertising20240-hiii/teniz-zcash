@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teñiz — нәтижелер</title>
+  <meta name="teniz-title" content="games.title">
+  <meta name="description" content="Teñiz: a verifiable sea battle on Zcash. Boards are committed as salted Merkle roots, locked in a shielded memo before the first shot, and every answer carries a Merkle proof.">
+  <meta name="theme-color" content="#0F2233">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/games-page.js"></script>
+</head>
+<body class="page-games">
+  <a class="skip" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
+  <div class="demo-banner" id="demo-banner" role="note" hidden><span data-i18n="demo"></span></div>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" data-keep-lang aria-label="Teñiz">
+        <img src="/logo-mark.svg" alt="" width="36" height="36">
+        <span class="brand-word">Teñiz</span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="/" data-nav="play" data-keep-lang data-i18n="nav.play">Ойнау</a>
+        <a href="/verify.html" data-nav="verify" data-keep-lang data-i18n="nav.verify">Ойынды тексеру</a>
+        <a href="/games.html" data-nav="games" data-keep-lang data-i18n="nav.games">Нәтижелер</a>
+      </nav>
+      <div class="lang-switch" role="group" data-i18n-aria-label="nav.lang">
+        <button type="button" data-set-lang="kk" lang="kk" aria-pressed="true">ҚАЗ</button>
+        <button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">РУС</button>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="false">ENG</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <h1 data-i18n="games.title"></h1>
+    <div class="games-grid">
+      <section aria-labelledby="recent-title">
+        <h2 id="recent-title" data-i18n="games.recent"></h2>
+        <div class="table-scroll">
+          <table class="tbl">
+            <thead><tr><th data-i18n="col.players"></th><th data-i18n="col.winner"></th><th data-i18n="col.moves"></th><th data-i18n="col.lock"></th><th data-i18n="col.result"></th><th data-i18n="col.journal"></th></tr></thead>
+            <tbody id="recent"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="recent-empty" hidden data-i18n="games.empty"></p>
+      </section>
+      <section aria-labelledby="leader-title">
+        <h2 id="leader-title" data-i18n="games.leader"></h2>
+        <table class="tbl">
+          <thead><tr><th data-i18n="col.nick"></th><th data-i18n="col.wins"></th><th data-i18n="col.losses"></th><th data-i18n="col.cheats"></th></tr></thead>
+          <tbody id="leader"></tbody>
+        </table>
+        <p class="hint" data-i18n="games.leaderNote"></p>
+      </section>
+    </div>
+    <section class="keybox" aria-labelledby="key-title">
+      <h2 id="key-title" data-i18n="key.title"></h2>
+      <p data-i18n="key.note"></p>
+      <p><span data-i18n="key.fp"></span>: <code id="fp"></code></p>
+      <textarea id="ufvk" readonly rows="4" aria-labelledby="key-title"></textarea>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap"><p data-i18n="footer"></p></div>
+  </footer>
+</body>
+</html>

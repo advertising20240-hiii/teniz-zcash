@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teñiz — тексеру</title>
+  <meta name="teniz-title" content="verify.title">
+  <meta name="description" content="Teñiz: a verifiable sea battle on Zcash. Boards are committed as salted Merkle roots, locked in a shielded memo before the first shot, and every answer carries a Merkle proof.">
+  <meta name="theme-color" content="#0F2233">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/verify-page.js"></script>
+</head>
+<body class="page-verify">
+  <a class="skip" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
+  <div class="demo-banner" id="demo-banner" role="note" hidden><span data-i18n="demo"></span></div>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" data-keep-lang aria-label="Teñiz">
+        <img src="/logo-mark.svg" alt="" width="36" height="36">
+        <span class="brand-word">Teñiz</span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="/" data-nav="play" data-keep-lang data-i18n="nav.play">Ойнау</a>
+        <a href="/verify.html" data-nav="verify" data-keep-lang data-i18n="nav.verify">Ойынды тексеру</a>
+        <a href="/games.html" data-nav="games" data-keep-lang data-i18n="nav.games">Нәтижелер</a>
+      </nav>
+      <div class="lang-switch" role="group" data-i18n-aria-label="nav.lang">
+        <button type="button" data-set-lang="kk" lang="kk" aria-pressed="true">ҚАЗ</button>
+        <button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">РУС</button>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="false">ENG</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap narrow">
+    <h1 data-i18n="verify.title"></h1>
+    <p class="lead" data-i18n="verify.sub"></p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/json,.json">
+      <span data-i18n="verify.drop"></span>
+    </label>
+    <p class="error" id="error" role="alert" hidden></p>
+    <section id="out" hidden aria-live="polite">
+      <h2 id="verdict"></h2>
+      <ul class="checks" id="checks"></ul>
+      <h3 data-i18n="verify.chain"></h3>
+      <ul class="checks" id="chain"></ul>
+      <div class="mini-boards" id="boards"></div>
+    </section>
+    <section class="cli">
+      <p data-i18n="verify.cli"></p>
+      <pre><code>npm run verify -- teniz-&lt;game&gt;.json --expect-fingerprint &lt;fp&gt;</code></pre>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap"><p data-i18n="footer"></p></div>
+  </footer>
+</body>
+</html>

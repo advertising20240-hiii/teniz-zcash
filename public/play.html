@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teñiz — ойын</title>
+  <meta name="teniz-title" content="play.title">
+  <meta name="description" content="Teñiz: a verifiable sea battle on Zcash. Boards are committed as salted Merkle roots, locked in a shielded memo before the first shot, and every answer carries a Merkle proof.">
+  <meta name="theme-color" content="#0F2233">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/play-page.js"></script>
+</head>
+<body class="page-play">
+  <a class="skip" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
+  <div class="demo-banner" id="demo-banner" role="note" hidden><span data-i18n="demo"></span></div>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" data-keep-lang aria-label="Teñiz">
+        <img src="/logo-mark.svg" alt="" width="36" height="36">
+        <span class="brand-word">Teñiz</span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="/" data-nav="play" data-keep-lang data-i18n="nav.play">Ойнау</a>
+        <a href="/verify.html" data-nav="verify" data-keep-lang data-i18n="nav.verify">Ойынды тексеру</a>
+        <a href="/games.html" data-nav="games" data-keep-lang data-i18n="nav.games">Нәтижелер</a>
+      </nav>
+      <div class="lang-switch" role="group" data-i18n-aria-label="nav.lang">
+        <button type="button" data-set-lang="kk" lang="kk" aria-pressed="true">ҚАЗ</button>
+        <button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">РУС</button>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="false">ENG</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap game">
+    <p class="error" id="error" role="alert" hidden></p>
+    <p class="notice" id="notice" hidden></p>
+
+    <section id="join" class="panel" hidden aria-labelledby="join-title">
+      <h1 id="join-title" data-i18n="join.title"></h1>
+      <p data-i18n="join.sub"></p>
+      <form id="join-form" class="start" novalidate>
+        <label for="join-nick" data-i18n="start.nick"></label>
+        <input id="join-nick" maxlength="24" autocomplete="nickname" data-i18n-placeholder="start.nickPh">
+        <div class="start-actions"><button class="btn primary" type="submit" data-i18n="join.go"></button></div>
+      </form>
+    </section>
+
+    <header class="game-head" id="game-head" hidden>
+      <div class="versus">
+        <span class="player" id="name-me"></span>
+        <span class="vs">⚓</span>
+        <span class="player" id="name-them"></span>
+      </div>
+      <div class="status-line" aria-live="polite">
+        <span id="status"></span>
+        <span class="clock" id="clock"></span>
+      </div>
+    </header>
+
+    <section id="place" class="placing" hidden aria-labelledby="place-title">
+      <div class="place-board">
+        <h1 id="place-title" data-i18n="place.title"></h1>
+        <p class="hint" data-i18n="place.hint"></p>
+        <div id="place-grid"></div>
+        <p class="hint small" data-i18n="place.keys"></p>
+      </div>
+      <div class="place-side">
+        <h2 data-i18n="place.left"></h2>
+        <ul class="dock" id="dock"></ul>
+        <div class="tool-row">
+          <button class="btn" type="button" id="rotate"><span data-i18n="place.rotate"></span> <span class="orient" id="orient"></span></button>
+          <button class="btn" type="button" id="random" data-i18n="place.random"></button>
+          <button class="btn quiet" type="button" id="clear" data-i18n="place.clear"></button>
+        </div>
+        <p class="place-msg" id="place-msg" aria-live="polite"></p>
+        <button class="btn primary big" type="button" id="lock" disabled data-i18n="place.lock"></button>
+        <div class="sent-preview">
+          <p data-i18n="place.sent"></p>
+          <code id="sent-json">{"root": "…"}</code>
+        </div>
+      </div>
+    </section>
+
+    <section id="waiting" class="panel" hidden aria-labelledby="wait-title">
+      <h1 id="wait-title" data-i18n="wait.title"></h1>
+      <div id="invite" hidden>
+        <p data-i18n="wait.invite"></p>
+        <div class="invite-row"><input id="invite-link" readonly aria-label="invite"><button class="btn" type="button" id="copy-invite" data-i18n="wait.copy"></button></div>
+      </div>
+      <p class="hint" id="wait-msg"></p>
+      <p class="root-line">root <code id="my-root"></code></p>
+    </section>
+
+    <section id="locking" class="panel seal-panel" hidden aria-labelledby="lock-title">
+      <div class="knot" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h1 id="lock-title" data-i18n="lock.title"></h1>
+      <p data-i18n="lock.sub"></p>
+      <ol class="lock-steps" id="lock-steps"></ol>
+      <code class="memo" id="lock-memo"></code>
+    </section>
+
+    <section id="battle" class="battle" hidden>
+      <div class="boards">
+        <div class="board-wrap">
+          <h2 id="mine-title" data-i18n="battle.mine"></h2>
+          <div id="grid-mine"></div>
+          <p class="tally" id="tally-mine"></p>
+        </div>
+        <div class="board-wrap enemy">
+          <h2 id="enemy-title" data-i18n="battle.enemy"></h2>
+          <div id="grid-enemy"></div>
+          <p class="tally" id="tally-enemy"></p>
+        </div>
+      </div>
+      <aside class="side">
+        <section id="result" class="result" hidden aria-live="polite">
+          <h1 id="result-title"></h1>
+          <p id="result-reason"></p>
+          <ul class="board-checks" id="board-checks"></ul>
+          <p class="seal-status" id="seal-status"></p>
+          <div class="result-actions">
+            <a class="btn primary" id="download" href="#" data-i18n="end.download"></a>
+            <a class="btn" id="verify-link" href="/verify.html" data-i18n="end.verify"></a>
+            <a class="btn quiet" href="/" data-keep-lang data-i18n="end.again"></a>
+          </div>
+        </section>
+        <section id="revealing" class="panel slim" hidden>
+          <h2 data-i18n="reveal.title"></h2>
+          <p data-i18n="reveal.sub"></p>
+        </section>
+        <section class="log" aria-labelledby="log-title">
+          <h2 id="log-title" data-i18n="log.title"></h2>
+          <ol id="log" class="log-list"></ol>
+        </section>
+        <details class="lab" id="lab" hidden>
+          <summary data-i18n="lab.title"></summary>
+          <p class="hint" data-i18n="lab.sub"></p>
+          <fieldset id="lab-options">
+            <legend class="sr-only" data-i18n="lab.title"></legend>
+            <label><input type="radio" name="lab" value="none" checked> <span data-i18n="lab.none"></span></label>
+            <label><input type="radio" name="lab" value="lie"> <span data-i18n="lab.lie"></span></label>
+            <label><input type="radio" name="lab" value="forge"> <span data-i18n="lab.forge"></span></label>
+            <label><input type="radio" name="lab" value="hide"> <span data-i18n="lab.hide"></span></label>
+          </fieldset>
+        </details>
+        <button class="btn quiet" type="button" id="resign" hidden data-i18n="resign"></button>
+      </aside>
+    </section>
+    <p class="sr-only" id="announce" aria-live="assertive"></p>
+  </main>
+  <footer class="foot">
+    <div class="wrap"><p data-i18n="footer"></p></div>
+  </footer>
+</body>
+</html>

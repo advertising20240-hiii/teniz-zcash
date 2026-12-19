@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teñiz — теңіз шайқасы</title>
+  <meta name="teniz-title" content="nav.play">
+  <meta name="description" content="Teñiz: a verifiable sea battle on Zcash. Boards are committed as salted Merkle roots, locked in a shielded memo before the first shot, and every answer carries a Merkle proof.">
+  <meta name="theme-color" content="#0F2233">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/home-page.js"></script>
+</head>
+<body class="page-home">
+  <a class="skip" href="#main" data-i18n="skip">Негізгі мазмұнға өту</a>
+  <div class="demo-banner" id="demo-banner" role="note" hidden><span data-i18n="demo"></span></div>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" data-keep-lang aria-label="Teñiz">
+        <img src="/logo-mark.svg" alt="" width="36" height="36">
+        <span class="brand-word">Teñiz</span>
+      </a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="/" data-nav="play" data-keep-lang data-i18n="nav.play">Ойнау</a>
+        <a href="/verify.html" data-nav="verify" data-keep-lang data-i18n="nav.verify">Ойынды тексеру</a>
+        <a href="/games.html" data-nav="games" data-keep-lang data-i18n="nav.games">Нәтижелер</a>
+      </nav>
+      <div class="lang-switch" role="group" data-i18n-aria-label="nav.lang">
+        <button type="button" data-set-lang="kk" lang="kk" aria-pressed="true">ҚАЗ</button>
+        <button type="button" data-set-lang="ru" lang="ru" aria-pressed="false">РУС</button>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="false">ENG</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-title" data-i18n="hero.title"></h1>
+          <p class="hero-sub" data-i18n="hero.sub"></p>
+          <form class="start" id="start" novalidate>
+            <label for="nick" data-i18n="start.nick"></label>
+            <input id="nick" name="nick" maxlength="24" autocomplete="nickname" data-i18n-placeholder="start.nickPh">
+            <div class="start-actions">
+              <button class="btn primary" type="submit" data-mode="bot" data-i18n="start.bot"></button>
+              <button class="btn" type="submit" data-mode="friend" data-i18n="start.friend"></button>
+            </div>
+            <p class="hint" data-i18n="start.note"></p>
+            <p class="error" id="start-error" role="alert" hidden></p>
+          </form>
+        </div>
+        <figure class="hero-chart" aria-hidden="true">
+          <div class="mini-grid" id="hero-grid"></div>
+          <figcaption class="seal-strip">
+            <span class="seal-dot"></span>
+            <code>TNZ1:L:7c1e…:9f04…:a2d8…</code>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title" data-i18n="how.title"></h2>
+        <ol class="steps">
+          <li><h3 data-i18n="how.1.t"></h3><p data-i18n="how.1"></p></li>
+          <li><h3 data-i18n="how.2.t"></h3><p data-i18n="how.2"></p></li>
+          <li><h3 data-i18n="how.3.t"></h3><p data-i18n="how.3"></p></li>
+          <li><h3 data-i18n="how.4.t"></h3><p data-i18n="how.4"></p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band band-split" aria-labelledby="zc-title">
+      <div class="wrap split">
+        <div>
+          <h2 id="zc-title" data-i18n="zc.title"></h2>
+          <div class="does">
+            <div class="col-yes">
+              <h3 data-i18n="zc.does"></h3>
+              <ul><li data-i18n="zc.does.1"></li><li data-i18n="zc.does.2"></li><li data-i18n="zc.does.3"></li></ul>
+            </div>
+            <div class="col-no">
+              <h3 data-i18n="zc.not"></h3>
+              <ul><li data-i18n="zc.not.1"></li><li data-i18n="zc.not.2"></li><li data-i18n="zc.not.3"></li></ul>
+            </div>
+          </div>
+        </div>
+        <aside class="rules" aria-labelledby="rules-title">
+          <h2 id="rules-title" data-i18n="rules.title"></h2>
+          <ul>
+            <li data-i18n="rules.1"></li>
+            <li data-i18n="rules.2"></li>
+            <li data-i18n="rules.3"></li>
+            <li id="rule-timer"></li>
+          </ul>
+          <div class="fleet-legend" aria-hidden="true" id="fleet-legend"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap"><p data-i18n="footer"></p></div>
+  </footer>
+</body>
+</html>

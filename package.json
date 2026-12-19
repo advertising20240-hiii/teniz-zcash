@@ -1,0 +1,24 @@
+{
+  "name": "teniz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Teñiz: verifiable sea battle on Zcash. Boards are committed as salted Merkle roots, locked in a shielded memo before the first shot, every answer carries a Merkle proof, and the whole game re-verifies from a transcript with nothing but lightwalletd and a published viewing key.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "demo": "node --no-warnings src/server.js --demo",
+    "test": "node --no-warnings --test test/*.test.js",
+    "verify": "node --no-warnings scripts/verify-game.js",
+    "keygen": "node --no-warnings scripts/anchor-keygen.js",
+    "postinstall": "node scripts/patch-zcashjs.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@scure/bip39": "^2.5.0",
+    "@zcashlabs/zcash.js": "2.0.1",
+    "express": "^4.22.3"
+  }
+}

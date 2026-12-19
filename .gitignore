@@ -1,0 +1,6 @@
+.env
+.anchor-wallet.env
+data/
+node_modules/
+*.log
+*.sqlite*

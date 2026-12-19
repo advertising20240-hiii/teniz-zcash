@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Teñiz">
+  <rect width="64" height="64" rx="14" fill="#0F2233"/>
+  <g fill="none" stroke="#E4ECEA" stroke-width="2.4" stroke-linejoin="round">
+    <rect x="9" y="17" width="10.5" height="10.5" rx="1.5"/>
+    <rect x="21.5" y="17" width="10.5" height="10.5" rx="1.5"/>
+    <rect x="46.5" y="17" width="10.5" height="10.5" rx="1.5"/>
+  </g>
+  <rect x="34" y="17" width="10.5" height="10.5" rx="1.5" fill="#E3A72F"/>
+  <path d="M38.2 20.6l4.6 4.6M42.8 20.6l-4.6 4.6" stroke="#0F2233" stroke-width="2" stroke-linecap="round"/>
+  <path d="M14.5 43.5c-3.4 0-5-3.3-2.9-5.6 1.8-1.9 5.3-1 5.3 1.7 0 1.6-1.6 2.4-2.8 1.6M14.5 43.5c6.2 0 8.8-5.5 17.5-5.5s11.3 5.5 17.5 5.5M49.5 43.5c3.4 0 5-3.3 2.9-5.6-1.8-1.9-5.3-1-5.3 1.7 0 1.6 1.6 2.4 2.8 1.6" fill="none" stroke="#2AA5C0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18 51.5c4.6 0 7.2-3 14-3s9.4 3 14 3" fill="none" stroke="#2AA5C0" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>
+</svg>
