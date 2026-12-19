@@ -24,7 +24,7 @@
 
 | Name | Role |
 |---|---|
-| *TODO: your full name* (GitHub `advertising20240-hiii`) | Solo builder: game design, protocol, Zcash integration, UI, testing |
+| **Amirkhan Saribbek** (GitHub `advertising20240-hiii`) | Solo builder: game design, protocol, Zcash integration, UI, testing |
 
 **Prior work and reuse.** Everything in this repository was written on 20 December 2026, during Build Weekend. Some code was copied and adapted from my two other Build Weekend projects, written on 19–20 December:
 - From **Mör** (private timestamps):
