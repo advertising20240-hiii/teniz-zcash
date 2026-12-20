@@ -14,7 +14,7 @@
 | **Category** | V: Games & Entertainment (starter: *Verifiable Rock-Paper-Scissors*, extended to Battleship as the organisers suggest) |
 | **Challenge** | None |
 | **Network** | Zcash **testnet** (TAZ). No real funds, no stakes, no gambling. |
-| **Status** | Live on testnet: 3 complete games (one with a cheater caught), 6 real anchors, all independently verified (see [§6 Testing](#6-testing)) |
+| **Status** | Live on testnet: complete games (one with a cheater caught), every lock and result anchored and independently verified (see [§6 Testing](#6-testing)). The live games were scripted web-UI runs (headless Chrome) against the bot; human-vs-human works through invite links but has not been anchored live yet. |
 
 <p align="center"><img src="docs/screenshots/result-live-kk.png" alt="A finished Teñiz game on Zcash testnet (Kazakh UI)" width="760"></p>
 
@@ -81,7 +81,7 @@ I ran every module's tests and the live testnet games myself, and I can explain 
 **Modes.**
 - **Play the bot:** the bot commits a board exactly like a person, so the same checks apply to it. This is the easiest way for judges to try the game alone.
 - **Invite a friend:** you get a one-time invitation link. There are no accounts: your seat is a random 256-bit capability token.
-- **Cheat lab:** in demo mode, a panel lets you tamper with your own next answer: lie about a hit, forge a proof or hide a sinking. You can watch Teñiz catch it and award the game to your opponent.
+- **Cheat lab:** in demo mode (and in live mode with `?lab=1` on the play URL, which is how live game #3 was played), a panel lets you tamper with your own next answer: lie about a hit, forge a proof or hide a sinking. You can watch Teñiz catch it and award the game to your opponent.
 
 **Failure cases handled** (each is a test in `test/game.test.js` or `test/api.test.js`):
 - **Lies, rejected answers and illegal fleets:**
@@ -158,12 +158,23 @@ uviewtest1pf0hevduzhwtt0qj7yzfz2gc37a8xtelj66u7vfn82x7cfnkj7qd56vthe4k35fjfy83me
 
 Protocol details for independent implementers: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
+**Who guarantees what**
+
+| Guarantee | Provided by |
+|---|---|
+| Each lock and result memo is final, ordered and timestamped by its block; the lock block hash (unknown when the boards were committed) picks the first player | **Zcash** consensus |
+| Memos are encrypted: outsiders see neither boards' roots nor results; only holders of the published viewing key can read them | **Zcash** shielded protocol (note encryption, UFVK) |
+| A memo really came from the Teñiz anchor wallet (it spends that wallet's own note) | **Zcash** + the verifier's sender check |
+| Game rules, turn order, clocks, cheat detection and the bot | **Teñiz** (application logic; Zcash does not enforce game rules) |
+| Chain data reaches the verifier honestly | **lightwalletd** operator (`testnet.zec.rocks`), a third party; the CLI can cross-check a second server |
+| Wallet scanning and transaction building | **@zcashlabs/zcash.js** 2.0.1 (third-party library, patched as disclosed) |
+
 ## 4. Installation
 
-Prerequisites: **Node.js ≥ 22.5** (tested on 24.13; it uses the built-in `node:sqlite`) and Git. Real anchoring additionally needs about 0.01 TAZ.
+Prerequisites: **Node.js ≥ 24.22.1** (tested on 24.13 and 26.15.1; zcash.js recommends ≥ 24.22.1 for a security fix; it uses the built-in `node:sqlite`) and Git. Real anchoring additionally needs about 0.01 TAZ.
 
 ```bash
-git clone <this repo> && cd teniz
+git clone https://github.com/advertising20240-hiii/teniz-zcash.git teniz && cd teniz
 npm install            # also runs the zcash.js postinstall patch
 ```
 
@@ -242,7 +253,8 @@ npm test               # 47 tests, ~1.6 s, no network
 | 1 | **Game `2d1de389ab0edc20`** (Ainur vs the bot, 89 shots, Ainur won, both boards legal). Lock memo txid **`ef7234d456ef41da51d55509802c14aec5ecd4aca302d9b4732443db330d045b`**, block **4763633**. Result memo txid **`79b210b8e2ebf5194158a4f5180d85219e7990144d4aeacdb05061fc96ee733a`**, block **4763636**. Transcript: [`examples/live-game-2d1de389ab0edc20.json`](examples/live-game-2d1de389ab0edc20.json) | ✅ |
 | 2 | **Game `9fc99c77a1da9d74`**. Lock txid **`56ed3c9eb55f0a8077713ddab35aa69773d3a8c71dbf02ba0ca94ed9cd5c1213`**, block **4763648**. Result txid **`a2c27d720d8fe63e22566cf078bad8ebba73337b1255eaa70e6448ceb527b0ed`**, block **4763652**. Transcript: [`examples/live-game-9fc99c77a1da9d74.json`](examples/live-game-9fc99c77a1da9d74.json) | ✅ |
 | 3 | **Game `ea2910c68e519ec8`: a cheat caught on testnet.** The human used the Cheat lab to answer "hit" on water. The server rejected the opening at once (`cheat-lie`, move 1) and the bot won. Lock txid **`8f26a6399bca7ee8ea4c631951c10f6b9bf7e8fb05b9c1cab46bb547ad8a833a`**, block **4763666**. Result txid **`1386293e1ac2193263e600f4fdbfe66633b52ebc243cc1bc03baa5d075a712de`**, block **4763667**. Transcript: [`examples/live-cheat-ea2910c68e519ec8.json`](examples/live-cheat-ea2910c68e519ec8.json). The CLI re-derives the cheat from the hashes alone. | ✅ |
-| 4 | All three transcripts verified with the **standalone CLI** against `testnet.zec.rocks` with the pinned published key (no flags). All 23 checks pass, including "sent by the anchor wallet itself", "the only lock memo for this game" and "first shot after the lock block". | ✅ |
+| 3b | **Game `c89bccd541570acd`: a second cheat caught on testnet, recorded for the demo video.** Scripted UI run against the bot; after 7 shots the Cheat lab answered "hit" on water, the proof failed and the bot won (`cheat-lie`). Lock txid **`5da00126c009b89cb06a4fc815426cb182b54738cbec34ccf07d811a54784f37`**, block **4764038** (35 s from lock to first shot). Result txid **`5534f7a44daed05c3ca2b0b3cc47c7891b067d1472414e493a4c05e268842b77`**, block **4764041**. Transcript: [`examples/live-cheat-c89bccd541570acd.json`](examples/live-cheat-c89bccd541570acd.json); `npm run verify` prints ✔ VERIFIED. | ✅ |
+| 4 | All transcripts verified with the **standalone CLI** against `testnet.zec.rocks` with the pinned published key (no flags). All 23 checks pass, including "sent by the anchor wallet itself", "the only lock memo for this game" and "first shot after the lock block". | ✅ |
 | 5 | Lock → first shot took 66 s on testnet (20 s to prove + 1 block). The UI shows each step ([screenshot](docs/screenshots/lock-live-kk.png)), and the web verifier shows every check ([screenshot](docs/screenshots/verify-live-kk.png)). | ✅ |
 
 Reproduce it yourself (needs only internet access):
@@ -289,6 +301,16 @@ $ npm run verify -- examples/live-game-2d1de389ab0edc20.json
 - **Reorgs.** An anchor counts after `TENIZ_MIN_CONF` (1) confirmations; the CLI always re-checks the current chain.
 - **Network metadata.** Your IP is visible to the Teñiz server, and the verifier's IP to the lightwalletd it uses.
 - **Experimental SDK.** zcash.js 2.0.1 needs the one-line protocol patch, and it only reports mined transactions.
+
+## 8. Submitted version
+
+| | |
+|---|---|
+| **Repository** | https://github.com/advertising20240-hiii/teniz-zcash |
+| **Version** | The full commit hash entered in the buildz.cash submission form (`git rev-parse HEAD`). Judges should check out exactly that commit. |
+| **Network** | Zcash testnet; demo mode (`npm run demo`) is a labelled simulation |
+| **Demo video** | Posted in the Build Weekend Telegram submission topic (https://t.me/zcashkz/595); the exact message link is in the submission form |
+| **Application URL** | Not applicable: live anchoring needs the operator's anchor wallet, so the game is self-hosted (`npm start`). Judges can play the simulated version locally with `npm run demo` and re-verify the live games with `npm run verify`. |
 
 ## Architecture
 
